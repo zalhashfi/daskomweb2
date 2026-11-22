@@ -27,14 +27,25 @@ class DatabaseConfigDeprecationTest extends TestCase
         $this->assertIsArray($options);
 
         $expected = class_exists(\Pdo\Mysql::class)
-            ? \Pdo\Mysql::ATTR_SSL_CA
+            ? (new \ReflectionClass(\Pdo\Mysql::class))->getConstant('ATTR_SSL_CA')
             : constant('PDO::MYSQL_ATTR_SSL_CA');
 
-        $this->assertSame(
-            env('MYSQL_ATTR_SSL_CA'),
-            $options[$expected] ?? null,
-            'Kunci opsi harus memakai konstanta yang sesuai versi PHP.'
-        );
+        // array_filter() membuang nilai null, jadi kunci hanya hadir saat
+        // MYSQL_ATTR_SSL_CA diisi. Membandingkan env() dengan ??
+        // array_filter() membuat assertion selalu lulus (null === null).
+        // Yang diuji: kunci memakai konstanta versi PHP aktif, dan bila env
+        // diisi nilainya benar-benar diteruskan.
+        if (env('MYSQL_ATTR_SSL_CA') === null) {
+            $this->assertArrayNotHasKey(
+                $expected,
+                $options,
+                'Tanpa MYSQL_ATTR_SSL_CA, array_filter() harus membuang kunci opsi.'
+            );
+
+            return;
+        }
+
+        $this->assertSame(env('MYSQL_ATTR_SSL_CA'), $options[$expected] ?? null);
     }
 
     public function test_mariadb_option_key_matches_the_php_version(): void
@@ -46,8 +57,18 @@ class DatabaseConfigDeprecationTest extends TestCase
         $options = config('database.connections.mariadb.options');
 
         $expected = class_exists(\Pdo\Mysql::class)
-            ? \Pdo\Mysql::ATTR_SSL_CA
+            ? (new \ReflectionClass(\Pdo\Mysql::class))->getConstant('ATTR_SSL_CA')
             : constant('PDO::MYSQL_ATTR_SSL_CA');
+
+        if (env('MYSQL_ATTR_SSL_CA') === null) {
+            $this->assertArrayNotHasKey(
+                $expected,
+                $options,
+                'Tanpa MYSQL_ATTR_SSL_CA, array_filter() harus membuang kunci opsi.'
+            );
+
+            return;
+        }
 
         $this->assertSame(env('MYSQL_ATTR_SSL_CA'), $options[$expected] ?? null);
     }
